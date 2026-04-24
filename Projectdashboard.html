@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build & Deploy Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d0f12;--surface:#161920;--surface2:#1e2330;--border:rgba(255,255,255,0.07);
+    --border2:rgba(255,255,255,0.13);--text:#e8eaf0;--muted:#7a8099;--accent:#5b8af5;
+    --accent2:#3df5c1;--concept:#9b7fe8;--dev:#5b8af5;--testing:#f5b45b;--deployed:#3df5c1;
+    --font:'Sora',sans-serif;--mono:'DM Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+  .shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh;}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:28px 20px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+  .logo{font-size:13px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);font-family:var(--mono);margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border);}
+  .logo span{color:var(--accent2);}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13px;font-weight:400;transition:all 0.15s;border:none;background:none;width:100%;text-align:left;}
+  .nav-item:hover{background:var(--surface2);color:var(--text);}
+  .nav-item.active{background:rgba(91,138,245,0.12);color:var(--accent);}
+  .nav-icon{width:16px;height:16px;opacity:0.7;flex-shrink:0;}
+  .nav-section{font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);padding:16px 12px 6px;font-family:var(--mono);}
+  .main{padding:36px 40px;overflow-y:auto;}
+  .page{display:none;}.page.active{display:block;}
+  .page-header{margin-bottom:32px;}
+  .page-title{font-size:24px;font-weight:700;letter-spacing:-0.02em;}
+  .page-sub{color:var(--muted);font-size:13px;margin-top:4px;}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;}
+  .stat-val{font-size:28px;font-weight:700;font-family:var(--mono);}
+  .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:4px;}
+  .stat-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px;}
+  .col-header{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+  .col-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;font-family:var(--mono);}
+  .col-count{font-size:11px;color:var(--muted);font-family:var(--mono);background:var(--surface2);padding:2px 7px;border-radius:20px;}
+  .stage-pill{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;cursor:pointer;transition:border-color 0.15s,transform 0.1s;}
+  .card:hover{border-color:var(--border2);transform:translateY(-1px);}
+  .card-title{font-size:13px;font-weight:600;margin-bottom:6px;line-height:1.4;}
+  .card-meta{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .tag{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:0.05em;font-family:var(--mono);}
+  .tag-concept{background:rgba(155,127,232,0.15);color:var(--concept);}
+  .tag-dev{background:rgba(91,138,245,0.15);color:var(--dev);}
+  .tag-testing{background:rgba(245,180,91,0.15);color:var(--testing);}
+  .tag-deployed{background:rgba(61,245,193,0.12);color:var(--deployed);}
+  .progress-bar{height:3px;background:var(--surface2);border-radius:2px;margin-top:10px;overflow:hidden;}
+  .progress-fill{height:100%;border-radius:2px;transition:width 0.3s;}
+  .btn-primary{background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:8px;font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:opacity 0.15s;}
+  .btn-primary:hover{opacity:0.85;}
+  .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2);padding:9px 16px;border-radius:8px;font-family:var(--font);font-size:13px;cursor:pointer;transition:background 0.15s;}
+  .btn-secondary:hover{background:var(--surface);}
+  .btn-danger{background:rgba(232,76,76,0.15);color:#f05;border:1px solid rgba(232,76,76,0.25);padding:7px 14px;border-radius:8px;font-size:12px;cursor:pointer;font-family:var(--font);transition:background 0.15s;}
+  .btn-danger:hover{background:rgba(232,76,76,0.25);}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;align-items:center;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:32px;width:540px;max-width:95vw;max-height:90vh;overflow-y:auto;}
+  .modal h2{font-size:18px;font-weight:700;margin-bottom:24px;}
+  .form-group{margin-bottom:18px;}
+  .form-label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:7px;font-family:var(--mono);}
+  .form-input,.form-select,.form-textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:10px 14px;font-family:var(--font);font-size:13px;outline:none;transition:border-color 0.15s;}
+  .form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent);}
+  .form-textarea{resize:vertical;min-height:80px;}
+  .form-select option{background:var(--surface2);}
+  .modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:24px;}
+  .request-wrap{max-width:620px;}
+  .request-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;margin-bottom:24px;}
+  .request-card h3{font-size:16px;font-weight:600;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .checkbox-group{display:flex;flex-direction:column;gap:8px;}
+  .checkbox-item{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface2);border-radius:7px;cursor:pointer;}
+  .checkbox-item input{accent-color:var(--accent);width:15px;height:15px;cursor:pointer;}
+  .checkbox-item label{font-size:13px;cursor:pointer;color:var(--text);}
+  .success-msg{display:none;background:rgba(61,245,193,0.1);border:1px solid rgba(61,245,193,0.25);border-radius:10px;padding:20px;text-align:center;color:var(--deployed);font-weight:600;font-size:14px;margin-top:16px;}
+  .data-table{width:100%;border-collapse:collapse;}
+  .data-table th{font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);font-family:var(--mono);padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);}
+  .data-table td{padding:12px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+  .data-table tr:hover td{background:var(--surface2);}
+  .header-row{display:flex;align-items:flex-start;justify-content:space-between;}
+  .badge{background:rgba(245,180,91,0.2);color:var(--testing);border-radius:20px;font-size:10px;font-weight:700;padding:2px 7px;font-family:var(--mono);margin-left:6px;}
+  .empty-col{border:1px dashed var(--border);border-radius:10px;padding:20px;text-align:center;color:var(--muted);font-size:12px;margin-top:2px;}
+  .sh-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+  .sh-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:center;background:var(--surface2);border-radius:8px;padding:8px 10px;}
+  .sh-avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;}
+  .sh-add-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:center;}
+  .btn-icon{background:none;border:1px solid var(--border2);color:var(--muted);border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:background 0.15s;flex-shrink:0;}
+  .btn-icon:hover{background:var(--surface2);color:var(--text);}
+
+  /* Loading overlay */
+  .loading-bar{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:999;animation:loadpulse 1.2s ease-in-out infinite;}
+  @keyframes loadpulse{0%{opacity:1}50%{opacity:0.4}100%{opacity:1}}
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:12px 18px;font-size:13px;z-index:999;opacity:0;transition:opacity 0.2s;pointer-events:none;}
+  .toast.show{opacity:1;}
+
+  /* Config banner */
+  .config-banner{background:rgba(245,180,91,0.12);border:1px solid rgba(245,180,91,0.3);border-radius:10px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:12px;}
+  .config-banner span{color:var(--testing);font-size:13px;}
+
+  @media(max-width:900px){
+    .shell{grid-template-columns:1fr;}
+    .sidebar{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:16px;}
+    .main{padding:20px;}
+    .stats{grid-template-columns:repeat(2,1fr);}
+    .board{grid-template-columns:repeat(2,1fr);}
+    .field-row{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ⚙️ CONFIGURATION — paste your Apps Script URL here after deploying -->
+<script>
+  // STEP 1: After deploying your Apps Script, paste the web app URL below
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwWZsatcmzVIYf-7SkwR9IG2m83zjoiVQZ-ougDbYi8sH-Eh-949nkLYWYcV4ftMwR3/exec';
+</script>
+
+<div id="loading-bar" class="loading-bar" style="display:none"></div>
+<div class="toast" id="toast"></div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo">Build<span>&</span>Deploy</div>
+    <button class="nav-item active" onclick="showPage('dashboard',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".6"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity=".6"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".6"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity=".6"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" onclick="showPage('pipeline',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M2 4h8M2 12h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Pipeline Board
+    </button>
+    <button class="nav-item" onclick="showPage('all-projects',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 2h12v3H2zM2 7h12v3H2zM2 12h8v2H2z" fill="currentColor" opacity=".6"/></svg>
+      All Projects
+    </button>
+    <div class="nav-section">Requests</div>
+    <button class="nav-item" onclick="showPage('requests',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM8 5v4M8 10.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Incoming Requests
+      <span class="badge" id="req-badge">0</span>
+    </button>
+    <button class="nav-item" onclick="showPage('submit',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Submit a Request
+    </button>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header header-row">
+        <div><div class="page-title">Overview</div><div class="page-sub">Track all Claude projects and deployments</div></div>
+        <button class="btn-primary" onclick="openAddModal()">+ New Project</button>
+      </div>
+      <div id="config-warning"></div>
+      <div class="stats">
+        <div class="stat"><div class="stat-val" id="s-total">—</div><div class="stat-label"><span class="stat-dot" style="background:#7a8099"></span>Total Projects</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--dev)" id="s-active">—</div><div class="stat-label"><span class="stat-dot" style="background:var(--dev)"></span>In Development</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--testing)" id="s-testing">—</div><div class="stat-label"><span class="stat-dot" style="background:var(--testing)"></span>In Testing</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--deployed)" id="s-deployed">—</div><div class="stat-label"><span class="stat-dot" style="background:var(--deployed)"></span>Deployed</div></div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:16px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;font-family:var(--mono)">Recent activity</div>
+        <table class="data-table"><thead><tr><th>Project</th><th>Stage</th><th>Stakeholders</th><th>Progress</th><th>Last updated</th><th></th></tr></thead><tbody id="recent-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- PIPELINE -->
+    <div class="page" id="page-pipeline">
+      <div class="page-header header-row">
+        <div><div class="page-title">Pipeline Board</div><div class="page-sub">All projects by deployment stage</div></div>
+        <button class="btn-primary" onclick="openAddModal()">+ New Project</button>
+      </div>
+      <div class="board">
+        <div><div class="col-header"><span class="stage-pill" style="background:var(--concept)"></span><span class="col-title" style="color:var(--concept)">Concept</span><span class="col-count" id="cnt-concept">0</span></div><div id="col-concept"></div></div>
+        <div><div class="col-header"><span class="stage-pill" style="background:var(--dev)"></span><span class="col-title" style="color:var(--dev)">Development</span><span class="col-count" id="cnt-dev">0</span></div><div id="col-dev"></div></div>
+        <div><div class="col-header"><span class="stage-pill" style="background:var(--testing)"></span><span class="col-title" style="color:var(--testing)">Testing</span><span class="col-count" id="cnt-testing">0</span></div><div id="col-testing"></div></div>
+        <div><div class="col-header"><span class="stage-pill" style="background:var(--deployed)"></span><span class="col-title" style="color:var(--deployed)">Deployed</span><span class="col-count" id="cnt-deployed">0</span></div><div id="col-deployed"></div></div>
+      </div>
+    </div>
+
+    <!-- ALL PROJECTS -->
+    <div class="page" id="page-all-projects">
+      <div class="page-header header-row">
+        <div><div class="page-title">All Projects</div><div class="page-sub">Full list of everything tracked</div></div>
+        <button class="btn-primary" onclick="openAddModal()">+ New Project</button>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;">
+        <table class="data-table"><thead><tr><th>Project</th><th>Stage</th><th>Type</th><th>Owner</th><th>Stakeholders</th><th>Progress</th><th>Notes</th><th></th></tr></thead><tbody id="all-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- REQUESTS INBOX -->
+    <div class="page" id="page-requests">
+      <div class="page-header"><div class="page-title">Incoming Requests</div><div class="page-sub">Program requests submitted by users</div></div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;">
+        <table class="data-table"><thead><tr><th>Requester</th><th>Program name</th><th>Priority</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody id="req-tbody"></tbody></table>
+        <div id="req-empty" style="text-align:center;padding:48px;color:var(--muted);font-size:13px;display:none">No requests yet.</div>
+      </div>
+    </div>
+
+    <!-- SUBMIT REQUEST -->
+    <div class="page" id="page-submit">
+      <div class="page-header"><div class="page-title">Request a Program</div><div class="page-sub">Tell us what you'd like built. We'll review and prioritize your request.</div></div>
+      <div class="request-wrap">
+        <div class="request-card">
+          <h3>About you</h3>
+          <div class="field-row">
+            <div class="form-group"><label class="form-label">Your name</label><input class="form-input" id="r-name" placeholder="Jane Smith"></div>
+            <div class="form-group"><label class="form-label">Your department / team</label><input class="form-input" id="r-dept" placeholder="e.g. Operations"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Your email</label><input class="form-input" id="r-email" type="email" placeholder="you@example.com"></div>
+        </div>
+        <div class="request-card">
+          <h3>About the program</h3>
+          <div class="form-group"><label class="form-label">Program / tool name</label><input class="form-input" id="r-progname" placeholder="e.g. Invoice Processor"></div>
+          <div class="form-group"><label class="form-label">What problem does this solve?</label><textarea class="form-textarea" id="r-problem" placeholder="Describe the current pain point..."></textarea></div>
+          <div class="form-group"><label class="form-label">Key features needed</label><textarea class="form-textarea" id="r-features" placeholder="List the main things it needs to do..."></textarea></div>
+          <div class="form-group"><label class="form-label">What data / inputs will it work with?</label><textarea class="form-textarea" id="r-inputs" placeholder="e.g. CSV files, emails, PDFs..."></textarea></div>
+          <div class="form-group"><label class="form-label">What should the output look like?</label><input class="form-input" id="r-output" placeholder="e.g. Summary email, dashboard, spreadsheet..."></div>
+        </div>
+        <div class="request-card">
+          <h3>Parameters &amp; preferences</h3>
+          <div class="field-row">
+            <div class="form-group"><label class="form-label">Priority level</label>
+              <select class="form-select" id="r-priority">
+                <option value="">Select...</option>
+                <option>Low — nice to have</option>
+                <option>Medium — would improve workflow</option>
+                <option>High — blocking productivity</option>
+                <option>Critical — urgent need</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Desired timeline</label>
+              <select class="form-select" id="r-timeline">
+                <option value="">Select...</option>
+                <option>Whenever — no rush</option>
+                <option>Within 1 month</option>
+                <option>Within 2 weeks</option>
+                <option>ASAP</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">How many people will use this?</label>
+            <select class="form-select" id="r-users">
+              <option value="">Select...</option>
+              <option>Just me</option>
+              <option>My team (2–10 people)</option>
+              <option>Multiple teams (10–50 people)</option>
+              <option>Company-wide (50+ people)</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Which of these apply?</label>
+            <div class="checkbox-group">
+              <div class="checkbox-item"><input type="checkbox" id="c1"><label for="c1">Needs to run on a schedule / automatically</label></div>
+              <div class="checkbox-item"><input type="checkbox" id="c2"><label for="c2">Needs to integrate with an existing tool (Slack, email, etc.)</label></div>
+              <div class="checkbox-item"><input type="checkbox" id="c3"><label for="c3">Needs a user-facing interface (not just backend)</label></div>
+              <div class="checkbox-item"><input type="checkbox" id="c4"><label for="c4">Involves sensitive or confidential data</label></div>
+              <div class="checkbox-item"><input type="checkbox" id="c5"><label for="c5">Replaces a manual task we do repeatedly</label></div>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">Anything else we should know?</label><textarea class="form-textarea" id="r-notes" placeholder="Context, constraints, examples..."></textarea></div>
+        </div>
+        <button class="btn-primary" style="width:100%;padding:14px;font-size:14px;" onclick="submitRequest()">Submit Request →</button>
+        <div class="success-msg" id="submit-success">✓ Request submitted! The team will review and follow up with you.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="modal-title">Add new project</h2>
+    <div class="form-group"><label class="form-label">Project name</label><input class="form-input" id="m-name" placeholder="e.g. Invoice Processor"></div>
+    <div class="field-row">
+      <div class="form-group"><label class="form-label">Stage</label>
+        <select class="form-select" id="m-stage">
+          <option value="concept">Concept</option>
+          <option value="dev">Development</option>
+          <option value="testing">Testing</option>
+          <option value="deployed">Deployed / Monitoring</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Type</label>
+        <select class="form-select" id="m-type">
+          <option>Automation</option><option>Dashboard</option><option>Data pipeline</option>
+          <option>AI tool</option><option>Report generator</option><option>Integration</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Owner / lead</label><input class="form-input" id="m-owner" placeholder="Your name"></div>
+    <div class="form-group"><label class="form-label">Progress (0–100%)</label><input class="form-input" id="m-progress" type="number" min="0" max="100" placeholder="e.g. 40"></div>
+    <div class="form-group"><label class="form-label">Notes / description</label><textarea class="form-textarea" id="m-notes"></textarea></div>
+    <div class="form-group"><label class="form-label">Claude link (optional)</label><input class="form-input" id="m-link" placeholder="https://claude.ai/..."></div>
+    <div class="form-group">
+      <label class="form-label">Stakeholders</label>
+      <div class="sh-list" id="m-sh-list"></div>
+      <div class="sh-add-row">
+        <input class="form-input" id="sh-name" placeholder="Name" style="font-size:12px;padding:7px 10px;">
+        <input class="form-input" id="sh-dept" placeholder="Department" style="font-size:12px;padding:7px 10px;">
+        <input class="form-input" id="sh-email" placeholder="Email" style="font-size:12px;padding:7px 10px;">
+        <button class="btn-icon" onclick="addStakeholder()" style="width:34px;height:34px;font-size:18px;">+</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveProject()">Save project</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW REQUEST MODAL -->
+<div class="modal-overlay" id="req-modal">
+  <div class="modal">
+    <h2>Request details</h2>
+    <div id="req-detail-content"></div>
+    <div class="modal-footer" style="justify-content:space-between">
+      <button class="btn-danger" onclick="deleteRequest()">Delete</button>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-secondary" onclick="closeReqModal()">Close</button>
+        <button class="btn-primary" onclick="convertToProject()">Convert to project →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let projects = [], requests = [], editingId = null, viewingReqId = null, modalStakeholders = [];
+
+// ── API helpers ────────────────────────────────────────
+function configured() { return SCRIPT_URL && SCRIPT_URL !== 'YOUR_APPS_SCRIPT_URL_HERE'; }
+
+async function api(params) {
+  if (!configured()) { showToast('⚠️ Paste your Apps Script URL in the HTML first'); return null; }
+  setLoading(true);
+  try {
+    const url = SCRIPT_URL + '?' + new URLSearchParams(params).toString();
+    const res = await fetch(url);
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    showToast('❌ Could not reach Google Sheet — check your script URL');
+    return null;
+  } finally { setLoading(false); }
+}
+
+async function loadAll() {
+  if (!configured()) { render(); showConfigWarning(); return; }
+  const [p, r] = await Promise.all([
+    api({ action: 'getProjects' }),
+    api({ action: 'getRequests' })
+  ]);
+  if (p) projects = p;
+  if (r) requests = r;
+  render();
+}
+
+async function initSheets() {
+  await api({ action: 'initSheets' });
+  showToast('✓ Sheets initialized');
+}
+
+// ── Loading / toast ────────────────────────────────────
+function setLoading(on) {
+  document.getElementById('loading-bar').style.display = on ? 'block' : 'none';
+}
+function showToast(msg, dur=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+function showConfigWarning() {
+  document.getElementById('config-warning').innerHTML = `
+    <div class="config-banner">
+      <span>⚠️ <strong>Setup needed:</strong> Deploy the Apps Script, then paste your web app URL into the <code>SCRIPT_URL</code> variable at the top of this HTML file.</span>
+    </div>`;
+}
+
+// ── Navigation ─────────────────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+// ── Helpers ────────────────────────────────────────────
+const avatarColors = ['#5b8af5','#9b7fe8','#3df5c1','#f5b45b','#f5855b'];
+function avatarColor(n) { let h=0; for (let c of (n||'?')) h=(h*31+c.charCodeAt(0))%avatarColors.length; return avatarColors[Math.abs(h)]; }
+function initials(n) { const p=(n||'').trim().split(/\s+/); return (p[0]?.[0]||'')+(p[1]?.[0]||''); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function timeAgo(ts) {
+  if (!ts) return '—';
+  const d = Date.now() - Number(ts);
+  if (d < 60000) return 'just now';
+  if (d < 3600000) return Math.floor(d/60000)+'m ago';
+  if (d < 86400000) return Math.floor(d/3600000)+'h ago';
+  if (d < 604800000) return Math.floor(d/86400000)+'d ago';
+  return new Date(Number(ts)).toLocaleDateString();
+}
+function stageLabel(s) { return {concept:'Concept',dev:'Development',testing:'Testing',deployed:'Deployed'}[s]||s; }
+function stageColor(s) { return {concept:'var(--concept)',dev:'var(--dev)',testing:'var(--testing)',deployed:'var(--deployed)'}[s]||'var(--muted)'; }
+function tagClass(s) { return 'tag tag-'+(s==='dev'?'dev':s); }
+function priorityTag(p) {
+  if (!p) return 'tag-concept';
+  if (p.includes('Critical')) return 'tag-dev';
+  if (p.includes('High')) return 'tag-testing';
+  return 'tag-concept';
+}
+function stakeholderAvatars(arr, border='var(--surface)', size=24) {
+  if (!arr || !arr.length) return '<span style="color:var(--muted);font-size:12px;">—</span>';
+  const list = Array.isArray(arr) ? arr : [];
+  return `<div style="display:flex">${list.slice(0,3).map((s,i)=>`<div class="sh-avatar" style="background:${avatarColor(s.name||'?')}22;color:${avatarColor(s.name||'?')};border:2px solid ${border};margin-left:${i?'-5px':'0'};width:${size}px;height:${size}px;font-size:9px" title="${esc(s.name)}">${initials(s.name||'?')}</div>`).join('')}${list.length>3?`<div class="sh-avatar" style="background:var(--surface2);color:var(--muted);border:2px solid ${border};margin-left:-5px;width:${size}px;height:${size}px;font-size:9px">+${list.length-3}</div>`:''}</div>`;
+}
+
+// ── Render ─────────────────────────────────────────────
+function render() {
+  document.getElementById('s-total').textContent = projects.length;
+  document.getElementById('s-active').textContent = projects.filter(p=>p.stage==='dev').length;
+  document.getElementById('s-testing').textContent = projects.filter(p=>p.stage==='testing').length;
+  document.getElementById('s-deployed').textContent = projects.filter(p=>p.stage==='deployed').length;
+  document.getElementById('req-badge').textContent = requests.length;
+
+  // Recent table
+  const sorted = [...projects].sort((a,b)=>Number(b.updated)-Number(a.updated)).slice(0,8);
+  document.getElementById('recent-tbody').innerHTML = sorted.length
+    ? sorted.map(p=>`<tr>
+        <td><strong>${esc(p.name)}</strong>${p.link?` <a href="${esc(p.link)}" style="color:var(--accent);font-size:11px;margin-left:6px" target="_blank">↗</a>`:''}</td>
+        <td><span class="${tagClass(p.stage)}">${stageLabel(p.stage)}</span></td>
+        <td>${stakeholderAvatars(p.stakeholders)}</td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:4px;background:var(--surface2);border-radius:2px;min-width:80px"><div style="height:100%;border-radius:2px;background:${stageColor(p.stage)};width:${p.progress||0}%"></div></div><span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${p.progress||0}%</span></div></td>
+        <td style="color:var(--muted);font-size:12px">${timeAgo(p.updated)}</td>
+        <td><button class="btn-secondary" style="padding:5px 10px;font-size:11px" onclick="editProject('${p.id}')">Edit</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">No projects yet. Add your first one!</td></tr>';
+
+  // Pipeline
+  ['concept','dev','testing','deployed'].forEach(stage => {
+    const ps = projects.filter(p=>p.stage===stage);
+    document.getElementById('cnt-'+stage).textContent = ps.length;
+    document.getElementById('col-'+stage).innerHTML = ps.length
+      ? ps.map(p=>`<div class="card" onclick="editProject('${p.id}')">
+          <div class="card-title">${esc(p.name)}</div>
+          <div class="card-meta"><span>${esc(p.type||'')}</span>${p.owner?`<span>· ${esc(p.owner)}</span>`:''}</div>
+          ${p.stakeholders && p.stakeholders.length ? stakeholderAvatars(p.stakeholders,'var(--surface)',22) : ''}
+          <div class="progress-bar"><div class="progress-fill" style="background:${stageColor(stage)};width:${p.progress||0}%"></div></div>
+          <div style="font-size:10px;color:var(--muted);margin-top:5px;font-family:var(--mono)">${p.progress||0}% complete</div>
+        </div>`).join('')
+      : '<div class="empty-col">No projects</div>';
+  });
+
+  // All projects
+  document.getElementById('all-tbody').innerHTML = projects.length
+    ? projects.map(p=>`<tr>
+        <td><strong>${esc(p.name)}</strong>${p.link?` <a href="${esc(p.link)}" style="color:var(--accent);font-size:11px" target="_blank">↗</a>`:''}</td>
+        <td><span class="${tagClass(p.stage)}">${stageLabel(p.stage)}</span></td>
+        <td style="color:var(--muted);font-size:12px">${esc(p.type||'—')}</td>
+        <td style="color:var(--muted);font-size:12px">${esc(p.owner||'—')}</td>
+        <td>${stakeholderAvatars(p.stakeholders)}</td>
+        <td><div style="display:flex;align-items:center;gap:6px"><div style="width:60px;height:4px;background:var(--surface2);border-radius:2px"><div style="height:100%;border-radius:2px;background:${stageColor(p.stage)};width:${p.progress||0}%"></div></div><span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${p.progress||0}%</span></div></td>
+        <td style="color:var(--muted);font-size:12px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.notes||'—')}</td>
+        <td style="display:flex;gap:6px"><button class="btn-secondary" style="padding:5px 10px;font-size:11px" onclick="editProject('${p.id}')">Edit</button><button class="btn-danger" onclick="deleteProject('${p.id}')">×</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted)">No projects yet.</td></tr>';
+
+  // Requests
+  const reqEmpty = document.getElementById('req-empty');
+  if (requests.length) {
+    reqEmpty.style.display='none';
+    document.getElementById('req-tbody').innerHTML = requests.map(r=>`<tr>
+      <td>${esc(r.name)}<div style="font-size:11px;color:var(--muted)">${esc(r.dept||'')}</div></td>
+      <td><strong>${esc(r.progname)}</strong></td>
+      <td><span class="tag ${priorityTag(r.priority)}">${esc((r.priority||'—').split(' — ')[0])}</span></td>
+      <td style="color:var(--muted);font-size:12px">${timeAgo(r.submitted)}</td>
+      <td><span class="tag tag-${r.converted?'deployed':'concept'}">${r.converted?'Converted':'New'}</span></td>
+      <td><button class="btn-secondary" style="padding:5px 10px;font-size:11px" onclick="viewRequest('${r.id}')">View</button></td>
+    </tr>`).join('');
+  } else {
+    reqEmpty.style.display='block';
+    document.getElementById('req-tbody').innerHTML='';
+  }
+}
+
+// ── Modal: stakeholders ────────────────────────────────
+function renderStakeholderList() {
+  document.getElementById('m-sh-list').innerHTML = modalStakeholders.map((s,i)=>`
+    <div class="sh-row">
+      <div style="display:flex;align-items:center;gap:8px"><div class="sh-avatar" style="background:${avatarColor(s.name||'?')}22;color:${avatarColor(s.name||'?')}">${initials(s.name||'?')}</div><span style="font-size:13px;font-weight:500">${esc(s.name)}</span></div>
+      <span style="font-size:12px;color:var(--muted)">${esc(s.dept||'—')}</span>
+      <span style="font-size:12px">${s.email?`<a href="mailto:${esc(s.email)}" style="color:var(--accent);text-decoration:none">${esc(s.email)}</a>`:'—'}</span>
+      <button class="btn-icon" onclick="removeStakeholder(${i})" style="color:#f05;border-color:rgba(255,0,85,0.2)">×</button>
+    </div>`).join('');
+}
+function addStakeholder() {
+  const n = document.getElementById('sh-name').value.trim();
+  if (!n) return;
+  modalStakeholders.push({ name:n, dept:document.getElementById('sh-dept').value.trim(), email:document.getElementById('sh-email').value.trim() });
+  ['sh-name','sh-dept','sh-email'].forEach(id=>document.getElementById(id).value='');
+  renderStakeholderList();
+}
+function removeStakeholder(i) { modalStakeholders.splice(i,1); renderStakeholderList(); }
+
+// ── Modal: open/close ──────────────────────────────────
+function openAddModal() {
+  editingId=null; modalStakeholders=[];
+  document.getElementById('modal-title').textContent='Add new project';
+  ['m-name','m-owner','m-notes','m-link','sh-name','sh-dept','sh-email'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-stage').value='concept';
+  document.getElementById('m-type').value='Automation';
+  document.getElementById('m-progress').value='';
+  renderStakeholderList();
+  document.getElementById('modal').classList.add('open');
+}
+function editProject(id) {
+  const p = projects.find(x=>String(x.id)===String(id));
+  if (!p) return;
+  editingId=id; modalStakeholders=Array.isArray(p.stakeholders)?JSON.parse(JSON.stringify(p.stakeholders)):[];
+  document.getElementById('modal-title').textContent='Edit project';
+  document.getElementById('m-name').value=p.name||'';
+  document.getElementById('m-stage').value=p.stage||'concept';
+  document.getElementById('m-type').value=p.type||'Automation';
+  document.getElementById('m-owner').value=p.owner||'';
+  document.getElementById('m-progress').value=p.progress||0;
+  document.getElementById('m-notes').value=p.notes||'';
+  document.getElementById('m-link').value=p.link||'';
+  renderStakeholderList();
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+async function saveProject() {
+  const name = document.getElementById('m-name').value.trim();
+  if (!name) return alert('Please enter a project name.');
+  const data = {
+    id: editingId || Date.now(),
+    name, stage:document.getElementById('m-stage').value,
+    type:document.getElementById('m-type').value,
+    owner:document.getElementById('m-owner').value.trim(),
+    progress:parseInt(document.getElementById('m-progress').value)||0,
+    notes:document.getElementById('m-notes').value.trim(),
+    link:document.getElementById('m-link').value.trim(),
+    stakeholders:modalStakeholders, updated:Date.now()
+  };
+  const res = await api({ action:'saveProject', data:JSON.stringify(data) });
+  if (res?.ok) { showToast('✓ Project saved'); closeModal(); await loadAll(); }
+}
+async function deleteProject(id) {
+  if (!confirm('Delete this project?')) return;
+  const res = await api({ action:'deleteProject', id });
+  if (res?.ok) { showToast('Project deleted'); await loadAll(); }
+}
+
+// ── Requests ───────────────────────────────────────────
+async function submitRequest() {
+  const name=document.getElementById('r-name').value.trim();
+  const progname=document.getElementById('r-progname').value.trim();
+  if (!name||!progname) return alert('Please fill in your name and the program name.');
+  const checks=[];
+  ['c1','c2','c3','c4','c5'].forEach(id=>{ if(document.getElementById(id).checked) checks.push(document.getElementById(id).nextElementSibling.textContent); });
+  const data={
+    id:Date.now(), name, dept:document.getElementById('r-dept').value,
+    email:document.getElementById('r-email').value, progname,
+    problem:document.getElementById('r-problem').value,
+    features:document.getElementById('r-features').value,
+    inputs:document.getElementById('r-inputs').value,
+    output:document.getElementById('r-output').value,
+    priority:document.getElementById('r-priority').value,
+    timeline:document.getElementById('r-timeline').value,
+    users:document.getElementById('r-users').value,
+    checks, notes:document.getElementById('r-notes').value,
+    submitted:Date.now(), converted:false
+  };
+  const res = await api({ action:'saveRequest', data:JSON.stringify(data) });
+  if (res?.ok) {
+    document.getElementById('submit-success').style.display='block';
+    ['r-name','r-dept','r-email','r-progname','r-problem','r-features','r-inputs','r-output','r-notes'].forEach(id=>document.getElementById(id).value='');
+    ['r-priority','r-timeline','r-users'].forEach(id=>document.getElementById(id).value='');
+    ['c1','c2','c3','c4','c5'].forEach(id=>document.getElementById(id).checked=false);
+    await loadAll();
+    setTimeout(()=>document.getElementById('submit-success').style.display='none',5000);
+  }
+}
+function viewRequest(id) {
+  viewingReqId=id;
+  const r=requests.find(x=>String(x.id)===String(id));
+  if (!r) return;
+  const checks=Array.isArray(r.checks)?r.checks:(r.checks?[r.checks]:[]);
+  document.getElementById('req-detail-content').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+      <div><div class="form-label" style="font-size:10px;color:var(--muted)">From</div><div style="font-size:14px;font-weight:600">${esc(r.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(r.dept||'')}${r.email?' · '+esc(r.email):''}</div></div>
+      <div><div class="form-label" style="font-size:10px;color:var(--muted)">Priority / Timeline</div><div style="font-size:13px">${esc(r.priority||'—')}</div><div style="font-size:12px;color:var(--muted)">${esc(r.timeline||'—')}</div></div>
+    </div>
+    <div style="margin-bottom:14px"><div class="form-label" style="font-size:10px;color:var(--muted);margin-bottom:4px">Program requested</div><div style="font-size:16px;font-weight:700">${esc(r.progname)}</div></div>
+    ${rf('Problem to solve',r.problem)}${rf('Requested features',r.features)}${rf('Inputs / data',r.inputs)}${rf('Expected output',r.output)}${rf('Users',r.users)}
+    ${checks.length?`<div style="margin-bottom:14px"><div class="form-label" style="font-size:10px;color:var(--muted);margin-bottom:6px">Parameters</div>${checks.map(c=>`<div style="font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)">✓ ${esc(c)}</div>`).join('')}</div>`:''}
+    ${rf('Notes',r.notes)}
+    <div style="font-size:11px;color:var(--muted);margin-top:12px">Submitted ${timeAgo(r.submitted)}</div>`;
+  document.getElementById('req-modal').classList.add('open');
+}
+function rf(label,val) {
+  if (!val) return '';
+  return `<div style="margin-bottom:12px"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;font-family:var(--mono);margin-bottom:4px">${label}</div><div style="font-size:13px;line-height:1.5;white-space:pre-wrap">${esc(val)}</div></div>`;
+}
+function closeReqModal() { document.getElementById('req-modal').classList.remove('open'); }
+async function deleteRequest() {
+  if (!confirm('Delete this request?')) return;
+  const res = await api({ action:'deleteRequest', id:viewingReqId });
+  if (res?.ok) { showToast('Request deleted'); closeReqModal(); await loadAll(); }
+}
+async function convertToProject() {
+  const r=requests.find(x=>String(x.id)===String(viewingReqId));
+  if (!r) return;
+  await api({ action:'convertRequest', id:viewingReqId });
+  const pData={
+    id:Date.now(), name:r.progname, stage:'concept', type:'AI tool', owner:'',
+    progress:0, notes:`Requested by ${r.name}. ${r.problem||''}`.trim(), link:'',
+    stakeholders:[{name:r.name,dept:r.dept||'',email:r.email||''}], updated:Date.now()
+  };
+  await api({ action:'saveProject', data:JSON.stringify(pData) });
+  showToast('✓ Converted to project');
+  closeReqModal();
+  await loadAll();
+  showPage('pipeline', document.querySelectorAll('.nav-item')[1]);
+}
+
+// ── Close modals on overlay click ─────────────────────
+document.getElementById('modal').addEventListener('click',e=>{ if(e.target===e.currentTarget)closeModal(); });
+document.getElementById('req-modal').addEventListener('click',e=>{ if(e.target===e.currentTarget)closeReqModal(); });
+
+// ── Boot ───────────────────────────────────────────────
+loadAll();
+</script>
+</body>
+</html>
